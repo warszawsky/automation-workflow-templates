@@ -1,0 +1,68 @@
+{
+  "name": "Lead → Google Sheets + Email (Make.com)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": { "hook": 100001, "maxResults": 1 },
+      "mapper": {},
+      "metadata": {
+        "designer": { "x": 0, "y": 0 },
+        "restore": { "parameters": { "hook": { "label": "Incoming lead webhook" } } }
+      }
+    },
+    {
+      "id": 2,
+      "module": "google-sheets:addRow",
+      "version": 2,
+      "parameters": {},
+      "mapper": {
+        "mode": "select",
+        "spreadsheetId": "YOUR_SPREADSHEET_ID",
+        "sheetId": "Leads",
+        "values": {
+          "0": "{{formatDate(now; 'YYYY-MM-DD HH:mm')}}",
+          "1": "{{1.name}}",
+          "2": "{{1.email}}",
+          "3": "{{1.source}}",
+          "4": "{{1.message}}"
+        }
+      },
+      "metadata": {
+        "designer": { "x": 300, "y": 0 },
+        "restore": { "parameters": { "spreadsheetId": { "label": "Leads spreadsheet" } } }
+      }
+    },
+    {
+      "id": 3,
+      "module": "email:ActionSendEmail",
+      "version": 5,
+      "parameters": {},
+      "mapper": {
+        "to": ["sales@yourcompany.com"],
+        "subject": "New lead from {{1.source}}",
+        "contentType": "text",
+        "text": "Name: {{1.name}}\nEmail: {{1.email}}\nMessage: {{1.message}}"
+      },
+      "metadata": {
+        "designer": { "x": 600, "y": 0 }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false
+    },
+    "designer": { "orphans": [] },
+    "notes": "Reference blueprint. Re-link your Google Sheets and Email connections after import, and set the spreadsheet ID."
+  }
+}

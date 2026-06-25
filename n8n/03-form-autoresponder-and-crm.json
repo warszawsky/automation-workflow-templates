@@ -1,0 +1,121 @@
+{
+  "name": "Contact Form → Auto-Reply Email + CRM",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "contact-form",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "33333333-cccc-4ccc-8ccc-000000000001",
+      "name": "Webhook - Contact Form",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [260, 320],
+      "webhookId": "contact-form-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Basic spam / completeness check\nconst b = $json.body ?? $json;\nconst text = `${b.name||''} ${b.message||''}`.toLowerCase();\nconst spamWords = ['casino', 'viagra', 'crypto airdrop', 'seo backlinks'];\nconst isSpam = spamWords.some(w => text.includes(w));\nconst complete = Boolean(b.name && b.email && b.message);\n\nreturn [{ json: { ...b, is_spam: isSpam, complete } }];"
+      },
+      "id": "33333333-cccc-4ccc-8ccc-000000000002",
+      "name": "Spam Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-not-spam",
+              "leftValue": "={{ $json.is_spam }}",
+              "rightValue": false,
+              "operator": { "type": "boolean", "operation": "false", "singleValue": true }
+            },
+            {
+              "id": "cond-complete",
+              "leftValue": "={{ $json.complete }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "33333333-cccc-4ccc-8ccc-000000000003",
+      "name": "Legit Submission?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [700, 320]
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@yourcompany.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Thanks for reaching out, {{ $json.name }}!",
+        "emailFormat": "text",
+        "text": "=Hi {{ $json.name }},\n\nThanks for contacting us — we've received your message and will reply within 1 business day.\n\nYour message:\n\"{{ $json.message }}\"\n\nBest,\nThe Team",
+        "options": {}
+      },
+      "id": "33333333-cccc-4ccc-8ccc-000000000004",
+      "name": "Send Auto-Reply",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [940, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $env.HUBSPOT_TOKEN }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"properties\": {\n    \"email\": $json.email,\n    \"firstname\": $json.name,\n    \"message\": $json.message,\n    \"lifecyclestage\": \"lead\"\n  }\n}",
+        "options": {}
+      },
+      "id": "33333333-cccc-4ccc-8ccc-000000000005",
+      "name": "Create CRM Contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 220]
+    },
+    {
+      "parameters": {
+        "content": "## Contact Form Automation\nValidates a form submission (spam + completeness), emails the visitor an instant auto-reply, and creates a contact in the CRM (HubSpot example).\n\n**Connect:** SMTP credentials + `HUBSPOT_TOKEN` env var. The CRM call is a generic HTTP request — swap the URL/body for any CRM (Pipedrive, Salesforce, Zoho).",
+        "height": 220,
+        "width": 380
+      },
+      "id": "33333333-cccc-4ccc-8ccc-000000000006",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [200, 40]
+    }
+  ],
+  "connections": {
+    "Webhook - Contact Form": { "main": [[{ "node": "Spam Filter", "type": "main", "index": 0 }]] },
+    "Spam Filter": { "main": [[{ "node": "Legit Submission?", "type": "main", "index": 0 }]] },
+    "Legit Submission?": {
+      "main": [
+        [{ "node": "Send Auto-Reply", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Send Auto-Reply": { "main": [[{ "node": "Create CRM Contact", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "pinData": {},
+  "meta": { "templateName": "Contact Form Auto-Reply and CRM" }
+}
